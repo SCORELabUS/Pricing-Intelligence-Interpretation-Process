@@ -15,31 +15,27 @@ constraint forall(f in FEATURES)(
       endif
 );
 
-constraint
-  if num_usage_limits > 0
-    then forall(u in USAGE_LIMITS)(
-      if num_addons > 0 
-        then
-          usage_limits_included_in_selected_addons[u] = 
-              max(a in ADDONS)(if selected_addons[a] = 1 then addons_usage_limits[a, u] else 0 endif)
-              +
-              sum(a in ADDONS)(addon_quantities[a] * addons_usage_limits_extensions[a, u])
-        else
-          usage_limits_included_in_selected_addons[u] = 0
-      endif
-    )
-  endif;
-
 constraint forall(f in FEATURES)(
   subscription_features[f] = (if num_plans > 0 then plans_features[selected_plan, f] == 1 else false endif \/ features_included_in_selected_addons[f] == 1)
 );
 
-constraint
-  if num_usage_limits > 0
-    then forall(u in USAGE_LIMITS)(
-      subscription_usage_limits[u] = if num_plans > 0 then plans_usage_limits[selected_plan, u] else false endif + usage_limits_included_in_selected_addons[u]
-    )
-  endif;
+constraint forall(u in USAGE_LIMITS)(
+  let {
+    set of int: replacers = { a | a in ADDONS where addons_replaces_usage_limit[a, u] = 1 };
+    float: lowest_value = min([0.0] ++ [addons_usage_limits[a, u] | a in replacers]);
+    var bool: has_replacement = exists(a in replacers)(selected_addons[a] = 1);
+    var float: replacement = max([lowest_value] ++ [
+      if selected_addons[a] = 1 then addons_usage_limits[a, u] else lowest_value endif
+      | a in replacers
+    ]);
+    var float: extension = sum(a in ADDONS)(addon_quantities[a] * addons_usage_limits_extensions[a, u]);
+    var float: base = if has_replacement then replacement
+      elseif num_plans > 0 then plans_usage_limits[selected_plan, u] else 0.0 endif;
+  } in (
+    subscription_usage_limits[u] = base + extension /\
+    usage_limits_included_in_selected_addons[u] = (if has_replacement then replacement else 0.0 endif) + extension
+  )
+);
 
 % C6: All selected add_ons must be available for the selected plan
 

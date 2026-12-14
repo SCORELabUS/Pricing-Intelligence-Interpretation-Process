@@ -1,6 +1,6 @@
 import { Pricing } from 'pricing4ts';
 import { FilterCriteria } from '../../types.js';
-import { calculateAddOnsUsageLimitsExtensionsMatrix, getAddOnPrices } from '../helpers/add-ons.js';
+import { calculateAddOnsUsageLimitsExtensionsMatrix, calculateAddOnsUsageLimitsMatrix, getAddOnPrices } from '../helpers/add-ons.js';
 import { calculatePlanUsageLimitsMatrix, getPlanPrices } from '../helpers/plans.js';
 import { priceInCents, UNLIMITED_VALUE } from './number-utils.js';
 import { getRequestedUsageLimits } from './pricing-dzn-exporter.js';
@@ -9,6 +9,7 @@ export function getOptimalAddOnQuantities(pricing: Pricing, filters: FilterCrite
   const addOns = pricing.addOns ?? {};
   const usageLimits = pricing.usageLimits ?? {};
   const extensions = calculateAddOnsUsageLimitsExtensionsMatrix(usageLimits, addOns);
+  const replacements = calculateAddOnsUsageLimitsMatrix(usageLimits, addOns);
   const requested = getRequestedUsageLimits(pricing, filters);
   const unitPrices = getAddOnPrices(addOns).map(priceInCents);
   const planQuotas = calculatePlanUsageLimitsMatrix(usageLimits, pricing.plans ?? {});
@@ -43,7 +44,7 @@ export function getOptimalAddOnQuantities(pricing: Pricing, filters: FilterCrite
 
   const minimumQuota = requested.map((_, usage) => {
     // Include the worst reductions to keep the bound safe when another add-on lowers a quota.
-    return Math.min(0, ...planQuotas.map(row => row[usage]))
+    return Math.min(0, ...planQuotas.map(row => row[usage]), ...replacements.map(row => row[usage]))
       + bounds.reduce((total, { max }, index) => {
         const extension = extensions[index][usage];
         if (extension >= 0) return total;

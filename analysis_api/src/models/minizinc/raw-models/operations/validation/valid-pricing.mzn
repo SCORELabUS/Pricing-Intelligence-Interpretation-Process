@@ -59,6 +59,7 @@ constraint
         addons_features[i,k] != addons_features[j,k]
       ) \/
       exists(k in USAGE_LIMITS)(
+        addons_replaces_usage_limit[i,k] != addons_replaces_usage_limit[j,k] \/
         addons_usage_limits[i,k] != addons_usage_limits[j,k]
       ) \/
       exists(k in USAGE_LIMITS)(

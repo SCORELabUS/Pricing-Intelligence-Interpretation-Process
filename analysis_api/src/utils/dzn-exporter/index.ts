@@ -28,6 +28,7 @@ export enum DZNKeywords {
   LinkedFeatures = 'linked_features',
   AddOnsFeatures = 'addons_features',
   AddOnsUsageLimits = 'addons_usage_limits',
+  AddOnsReplacesUsageLimit = 'addons_replaces_usage_limit',
   AddOnsUsageLimitsExtensions = 'addons_usage_limits_extensions',
   AddOnsAvailableFor = 'addons_available_for',
   AddOnsDependsOn = 'addons_depends_on',

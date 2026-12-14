@@ -4,6 +4,7 @@ import { retrievePricingFromText } from 'pricing4ts/server';
 import { createPricingAnalysisJob, getPricingAnalysisJobStatusOrResult } from '../src/api/analysis.js';
 import type { Request, Response } from 'express';
 import MinizincService from '../src/services/minizinc.service.js';
+import { PricingOperation } from '../src/models/minizinc/minizinc.js';
 
 function pricingYaml(maxQuantity = '6') {
   return `
@@ -150,4 +151,71 @@ test('a plan with no add-ons still produces an optimal subscription', async () =
   assert.equal(result.subscription.plan, 'BASIC');
   assert.deepEqual(result.subscription.addOnQuantities, {});
   assert.equal(result.cost, '10 €');
+});
+
+const replacementPricing = `
+saasName: Quota Replacement
+syntaxVersion: '3.0'
+version: '1'
+createdAt: 2026-01-01
+currency: EUR
+features:
+  members:
+    type: DOMAIN
+    valueType: BOOLEAN
+    defaultValue: true
+usageLimits:
+  seats:
+    type: NON_RENEWABLE
+    valueType: NUMERIC
+    defaultValue: 100
+    linkedFeatures: [members]
+plans:
+  BASIC:
+    price: 10
+    features: null
+addOns:
+  highQuota:
+    price: 5
+    usageLimits:
+      seats:
+        value: 500
+  lowQuota:
+    price: 4
+    usageLimits:
+      seats:
+        value: 300
+  zeroQuota:
+    price: 1
+    usageLimits:
+      seats:
+        value: 0
+  seatsPack:
+    price: 2
+    usageLimitsExtensions:
+      seats:
+        value: 50
+`;
+
+test('a selected override replaces the plan quota before per-unit extensions are applied', async () => {
+  const service = new MinizincService(retrievePricingFromText(replacementPricing));
+  const replacement = await service.getOptimalSubscription({ usageLimits: { seats: 500 } }, true);
+  assert.deepEqual(replacement.subscription.usageLimits, [{ seats: 500 }]);
+  const extended = await service.getOptimalSubscription({ usageLimits: { seats: 590 } }, true);
+  assert.deepEqual(extended.subscription.addOnQuantities, { highQuota: 1, seatsPack: 2 });
+  assert.deepEqual(extended.subscription.usageLimits, [{ seats: 600 }]);
+  assert.equal(extended.cost, '19 €');
+});
+
+test('binary enumeration distinguishes zero from no override and takes the highest selected override', async () => {
+  const service = new MinizincService(retrievePricingFromText(replacementPricing));
+  const { allSolutions } = await service.runPricingOperation(PricingOperation.CONFIGURATION_SPACE);
+  assert.equal(allSolutions?.length, 16);
+  const quotas = new Map(allSolutions?.map(solution =>
+    [solution.selected_addons.join(''), solution.subscription_usage_limits[0]]
+  ));
+  assert.equal(quotas.get('0000'), 100);
+  assert.equal(Math.abs(quotas.get('0010') ?? NaN), 0);
+  assert.equal(quotas.get('0011'), 50);
+  assert.equal(quotas.get('1101'), 550);
 });

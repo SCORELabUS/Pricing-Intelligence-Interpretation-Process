@@ -172,6 +172,11 @@ function generateAddOnsChunks(pricing: Pricing): string {
     usageLimits,
     pricing.addOns
   );
+  const replacements = Object.values(pricing.addOns).map(addOn =>
+    Object.values(usageLimits).map(limit => Number(
+      Object.prototype.hasOwnProperty.call(addOn.usageLimits ?? {}, limit.name)
+    ))
+  );
   const addOnsUsageLimitsExtensionsMatrix = calculateAddOnsUsageLimitsExtensionsMatrix(
     usageLimits,
     pricing.addOns
@@ -192,6 +197,12 @@ function generateAddOnsChunks(pricing: Pricing): string {
       row: DZNKeywords.AddOns,
       col: DZNKeywords.UsageLimits,
       value: formatMatrixToString(addOnNames, addOnsUsageLimitsMatrix),
+    },
+    {
+      left: DZNKeywords.AddOnsReplacesUsageLimit,
+      row: DZNKeywords.AddOns,
+      col: DZNKeywords.UsageLimits,
+      value: formatMatrixToString(addOnNames, replacements),
     },
     {
       left: DZNKeywords.AddOnsUsageLimitsExtensions,
