@@ -23,7 +23,7 @@ constraint
           usage_limits_included_in_selected_addons[u] = 
               max(a in ADDONS)(if selected_addons[a] = 1 then addons_usage_limits[a, u] else 0 endif)
               +
-              sum(a in ADDONS)(if selected_addons[a] = 1 then addons_usage_limits_extensions[a, u] else 0 endif)
+              sum(a in ADDONS)(addon_quantities[a] * addons_usage_limits_extensions[a, u])
         else
           usage_limits_included_in_selected_addons[u] = 0
       endif

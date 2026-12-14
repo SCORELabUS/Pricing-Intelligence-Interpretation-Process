@@ -25,9 +25,15 @@ import {
   getUsageLimitNames,
 } from '../helpers/usage-limits.js';
 import { formatMatrixToString, generateChunk, generateChunkBlock } from './string-utils.js';
-import { UNLIMITED_VALUE } from './number-utils.js';
+import { priceInCents, UNLIMITED_VALUE } from './number-utils.js';
 
-export function pricing2DZN(pricing: Pricing): string {
+export interface AddOnQuantityBounds {
+  min: number;
+  max: number;
+  step: number;
+}
+
+export function pricing2DZN(pricing: Pricing, addOnQuantities?: AddOnQuantityBounds[]): string {
   const numFeatures = getNumberOfFeatures(pricing.features);
   const numUsageLimits = getNumberOfUsageLimits(pricing.usageLimits);
   const numPlans = pricing.plans ? Object.keys(pricing.plans).length : 0;
@@ -71,7 +77,14 @@ export function pricing2DZN(pricing: Pricing): string {
 
   const linkedFeatures = generateLinkedFeaturesMatrix(pricing);
   const addOnsChunks = generateAddOnsChunks(pricing);
-  return [variablesBlock, namesBlock, pricesChunk, booleanUsageLimitsChunk, linkedFeatures, planChunks, addOnsChunks].join(
+  const quantityBounds = addOnQuantities ?? addOnNames.map(() => ({ min: 1, max: 1, step: 1 }));
+  const quantitiesChunk = generateChunkBlock([
+    { left: DZNKeywords.UseAddOnQuantities, value: JSON.stringify(addOnQuantities !== undefined) },
+    { left: DZNKeywords.AddOnQuantityMin, value: JSON.stringify(quantityBounds.map(({ min }) => min)) },
+    { left: DZNKeywords.AddOnQuantityMax, value: JSON.stringify(quantityBounds.map(({ max }) => max)) },
+    { left: DZNKeywords.AddOnQuantityStep, value: JSON.stringify(quantityBounds.map(({ step }) => step)) },
+  ]);
+  return [variablesBlock, namesBlock, pricesChunk, booleanUsageLimitsChunk, linkedFeatures, planChunks, addOnsChunks, quantitiesChunk].join(
     EOL
   );
 }
@@ -79,7 +92,7 @@ export function pricing2DZN(pricing: Pricing): string {
 function generatePricesChunk(plans?: Record<string, Plan>, addOns?: Record<string, AddOn>): string {
   const plansPrices = getPlanPrices(plans);
   const plansPricesCent = plansPrices.map(price => {
-    return Number(Number(price * 100).toFixed(0)); // Convert to cents
+    return priceInCents(price); // Convert to cents
   });
 
   if (plans && Object.keys(plans).length !== 0 && plansPricesCent.every(p => p === null)) {
@@ -87,7 +100,7 @@ function generatePricesChunk(plans?: Record<string, Plan>, addOns?: Record<strin
   }
   const addOnPrices = getAddOnPrices(addOns);
   const addOnPricesCent = addOnPrices.map(price => {
-    return Number(Number(price * 100).toFixed(0)); // Convert to cents
+    return priceInCents(price); // Convert to cents
   });
 
   const pricesChunks: Chunk[] = [
@@ -106,11 +119,7 @@ function generatePricesChunk(plans?: Record<string, Plan>, addOns?: Record<strin
 
 function generateBooleanUsageLimitsChunk(usageLimits?: Record<string, UsageLimit> | undefined): string {
   
-  if (!usageLimits){
-    return '';
-  }
-  
-  const booleanUsageLimits = Object.values(usageLimits).map(ul => ul.valueType === 'BOOLEAN' ? 1 : 0);
+  const booleanUsageLimits = Object.values(usageLimits ?? {}).map(ul => ul.valueType === 'BOOLEAN' ? 1 : 0);
 
   const booleanUsageLimitsChunks: Chunk[] = [
     {
@@ -154,20 +163,17 @@ function generateAddOnsChunks(pricing: Pricing): string {
     return '';
   }
 
-  if (!pricing.usageLimits) {
-    return '';
-  }
-
+  const usageLimits = pricing.usageLimits ?? {};
   const addOnNames = getAddOnNames(pricing.addOns);
   const planNames = getPlanNames(pricing.plans);
 
   const addOnsFeatureMatrix = calculateAddOnsFeaturesMatrix(pricing.features, pricing.addOns);
   const addOnsUsageLimitsMatrix = calculateAddOnsUsageLimitsMatrix(
-    pricing.usageLimits,
+    usageLimits,
     pricing.addOns
   );
   const addOnsUsageLimitsExtensionsMatrix = calculateAddOnsUsageLimitsExtensionsMatrix(
-    pricing.usageLimits,
+    usageLimits,
     pricing.addOns
   );
   const addOnsAvailableForMatrix = calculateAddOnAvailableForMatrix(planNames, pricing.addOns);
@@ -238,28 +244,26 @@ function generateLinkedFeaturesMatrix(pricing: Pricing): string {
  * @param filterCriteria - The filter criteria object from the API request
  * @returns DZN string with filter parameters
  */
-export function generateFilterDZN(pricing: Pricing, filterCriteria: FilterCriteria): string {
+export function generateFilterDZN(pricing: Pricing, filterCriteria?: FilterCriteria, optimal = false): string {
   const featureNames = getFeatureNames(pricing.features);
-  const usageLimitNames = getUsageLimitNames(pricing.usageLimits);
-  
   // Generate min_price and max_price
   const minPrice = filterCriteria?.minPrice ?? 0.0;
-  const maxPrice = filterCriteria?.maxPrice ?? UNLIMITED_VALUE;
-  const maxSubscriptionSize = filterCriteria?.maxSubscriptionSize ?? (pricing.plans ? Object.keys(pricing.plans).length + (pricing.addOns ? Object.keys(pricing.addOns).length : 0) : 0);
+  const maxPrice = filterCriteria?.maxPrice;
+  const maxSubscriptionSize = filterCriteria?.maxSubscriptionSize;
   
   // Validate prices
-  if (minPrice < 0) {
+  if (!Number.isFinite(minPrice) || minPrice < 0) {
     throw new Error(`minPrice cannot be negative. Received: ${minPrice}`);
   }
-  if (maxPrice < 0) {
+  if (maxPrice !== undefined && (!Number.isFinite(maxPrice) || maxPrice < 0)) {
     throw new Error(`maxPrice cannot be negative. Received: ${maxPrice}`);
   }
-  if (maxPrice < minPrice) {
+  if (maxPrice !== undefined && maxPrice < minPrice) {
     throw new Error(`maxPrice cannot be less than minPrice. Received: minPrice=${minPrice}, maxPrice=${maxPrice}`);
   }
 
   // Validate maxSubscriptionSize
-  if (maxSubscriptionSize <= 0) {
+  if (maxSubscriptionSize !== undefined && (!Number.isFinite(maxSubscriptionSize) || maxSubscriptionSize <= 0)) {
     throw new Error(`maxSubscriptionSize must be greater than zero. Received: ${maxSubscriptionSize}`);
   }
 
@@ -269,34 +273,18 @@ export function generateFilterDZN(pricing: Pricing, filterCriteria: FilterCriter
     filterCriteria?.features != undefined && filterCriteria.features.length > 0 ? (filterCriteria.features.includes(featureName) ? 1 : 0) : 0
   );
   
-  // Generate requested_usage_limits array
-  // Array where position i indicates whether usage limit i must have a value bigger than that value when solving the model
-  const requestedUsageLimits = usageLimitNames.map(usageLimitName => {
-    if (!filterCriteria?.usageLimits || Object.keys(filterCriteria.usageLimits).length === 0) {
-      return 0;
-    }
-
-    const usageLimitFilterValue = filterCriteria.usageLimits[usageLimitName as keyof typeof filterCriteria.usageLimits];
-
-    if (typeof usageLimitFilterValue !== 'number' && usageLimitFilterValue) {
-      throw new Error(`Usage limit filter values must be numbers. Received: ${usageLimitFilterValue} for usage limit ${usageLimitName}`);
-    }
-
-    return usageLimitFilterValue ?? 0;
-  });
-  
   const filterChunks: Chunk[] = [
     {
       left: DZNKeywords.MinPrice,
-      value: Number(minPrice*100).toFixed(0).toString(),
+      value: String(priceInCents(minPrice)),
     },
     {
       left: DZNKeywords.MaxPrice,
-      value: Number(maxPrice*100).toFixed(0).toString(),
+      value: String(maxPrice === undefined && optimal ? -1 : priceInCents(maxPrice ?? UNLIMITED_VALUE)),
     },
     {
       left: DZNKeywords.MaxSubscriptionSize,
-      value: JSON.stringify(maxSubscriptionSize),
+      value: String(maxSubscriptionSize ?? (optimal ? -1 : (Object.keys(pricing.plans ?? {}).length + Object.keys(pricing.addOns ?? {}).length))),
     },
     {
       left: DZNKeywords.RequestedFeatures,
@@ -304,9 +292,24 @@ export function generateFilterDZN(pricing: Pricing, filterCriteria: FilterCriter
     },
     {
       left: DZNKeywords.RequestedUsageLimits,
-      value: JSON.stringify(requestedUsageLimits),
+      value: JSON.stringify(getRequestedUsageLimits(pricing, filterCriteria)),
     },
   ];
   
   return generateChunkBlock(filterChunks);
+}
+
+export function getRequestedUsageLimits(pricing: Pricing, filters?: FilterCriteria): number[] {
+  const usageLimits = filters?.usageLimits;
+  const requirements = Array.isArray(usageLimits) ? usageLimits : [usageLimits ?? {}];
+  return getUsageLimitNames(pricing.usageLimits).map(name =>
+    requirements.reduce((minimum, entry) => {
+      const value = Object.hasOwn(entry, name) ? entry[name] : undefined;
+      if (value === undefined) return minimum;
+      if (!Number.isFinite(value)) {
+        throw new Error(`Usage limit filter values must be finite numbers. Received: ${value} for usage limit ${name}`);
+      }
+      return Math.max(minimum, value);
+    }, 0)
+  );
 }

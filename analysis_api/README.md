@@ -192,13 +192,11 @@ Verifies the mathematical and logical coherence of a pricing specification.
 
 ### 2. Optimal Configurations (`optimal`)
 
-Finds the best configurations according to specific criteria.
+Minimizes or maximizes the total cost of a subscription that satisfies the filters.
 
-**Optimization criteria**:
-- Minimize/maximize total cost
-- Maximize obtained features
-- Optimize price-quality ratio
-- Minimize number of necessary add-ons
+With MiniZinc, add-ons that only extend usage limits can be purchased in multiple units. Each unit contributes its price and its quota extension. A positive quantity must satisfy the add-on's `minQuantity`, `maxQuantity` and `quantityStep`. In the optimal subscription, `addOns` lists the selected names and `addOnQuantities` gives the number of units for each one.
+
+An explicit `maxSubscriptionSize` counts the plan and every purchased unit. If a valid subscription can include a paid add-on with unlimited quantity, maximizing cost requires a finite `maxPrice` or `maxSubscriptionSize`.
 
 ### 3. Subscription Space (`subscriptions`)
 
