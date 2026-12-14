@@ -3,7 +3,10 @@ import PricingCSP from '../models/minizinc/minizinc.js';
 import { generateFilterDZN, pricing2DZN } from '../utils/dzn-exporter/pricing-dzn-exporter.js';
 import { PricingOperation } from '../models/minizinc/minizinc.js';
 import { ErrorMessage } from 'minizinc';
-import { CspSolution, FilterCriteria } from '../types.js';
+import { CspSolution, FilterCriteria, OptimalSubscription } from '../types.js';
+import { DZNKeywords } from '../utils/dzn-exporter/index.js';
+import { generateChunk } from '../utils/dzn-exporter/string-utils.js';
+import { getOptimalAddOnQuantities } from '../utils/dzn-exporter/optimal-addon-quantities.js';
 import { explain } from '../utils/minizinc-explanator.js';
 import { getPlanPrices } from '../utils/helpers/plans.js';
 import { getAddOnPrices } from '../utils/helpers/add-ons.js';
@@ -78,9 +81,23 @@ export default class MinizincService {
     }
   }
 
-  async getOptimalSubscription(filters: FilterCriteria, to_be_minimized: boolean): Promise<{ subscription: any; cost: string }> {
-    const dznPricing = this.convertPricingToDZNWithFilters(filters);
+  async getOptimalSubscription(filters: FilterCriteria | undefined, to_be_minimized: boolean): Promise<OptimalSubscription> {
     try {
+      const dznFilters = generateFilterDZN(this.pricing, filters, true);
+      const { quantities, unboundedCostAddOns } = getOptimalAddOnQuantities(this.pricing, filters, to_be_minimized);
+      const dznPricing = pricing2DZN(this.pricing, quantities) + '\n' + dznFilters;
+      if (unboundedCostAddOns.some(Boolean)) {
+        const model = new PricingCSP();
+        const checkData = dznPricing + generateChunk({
+          left: DZNKeywords.UnboundedCostAddOns,
+          value: JSON.stringify(unboundedCostAddOns),
+        });
+        const feasible = await model.runPricingOperation(PricingOperation.UNBOUNDED_COST_FEASIBILITY, checkData);
+        if (feasible.solution) {
+          throw new Error('The maximum subscription cost is unbounded. Set maxPrice or maxSubscriptionSize.');
+        }
+      }
+
       const result = await this._getOptimalSubscription(dznPricing, to_be_minimized);
       if (!result.solution || !result.solution.output || !result.solution.output.json) {
         throw new Error('No solution found for the given filters.');
@@ -90,28 +107,29 @@ export default class MinizincService {
       if (!solution) {
         throw new Error('No valid subscription found with the current filters.');
       }
-      const subscriptionCost = calculateMinizincSubscriptionCost(this.pricing, solution);
-      const solutionResult = { subscription: {
-            plan: Object.keys(this.pricing.plans ?? {})[solution.selected_plan - 1],
-            addOns: this.pricing.addOns
-                ? solution.selected_addons.map((addonIndex: number, idx: number) =>
-                    addonIndex === 1
-                        ? Object.keys(this.pricing.addOns ?? {})[idx]
-                        : null
-                ).filter((addon: string | null) => addon !== null)
-                : [],
-            features: solution.subscription_features.map((featureIndex: number, index: number) =>
-                featureIndex === 1 ? Object.keys(this.pricing.features)[index] : null
-            ).filter((feature: string | null) => feature !== null),
-            usageLimits: solution.subscription_usage_limits.map((usageLimitIndex: number, index: number) =>
-                usageLimitIndex > 0
-                    ? { [Object.keys(this.pricing.usageLimits ?? {})[index]]: usageLimitIndex }
-                    : null
-            ).filter((usageLimit: object | null) => usageLimit !== null),
-            },
-        cost: typeof subscriptionCost === 'number' ? `${subscriptionCost} ${parseCurrency(this.pricing.currency)}` : subscriptionCost
+      const subscriptionCost = calculateMinizincSubscriptionCost(this.pricing, solution, true);
+      const purchasedQuantities = solution.addon_quantities ?? solution.selected_addons;
+      const addOnQuantities = Object.fromEntries(
+        Object.keys(this.pricing.addOns ?? {})
+          .map((name, index) => [name, purchasedQuantities[index]] as const)
+          .filter(([, quantity]) => quantity > 0)
+      );
+      const featureNames = Object.keys(this.pricing.features);
+      const usageLimitNames = Object.keys(this.pricing.usageLimits ?? {});
+      return {
+        subscription: {
+          plan: Object.keys(this.pricing.plans ?? {})[solution.selected_plan - 1],
+          addOns: Object.keys(addOnQuantities),
+          addOnQuantities,
+          features: featureNames.filter((_, index) => solution.subscription_features[index] === 1),
+          usageLimits: solution.subscription_usage_limits.flatMap((value, index) =>
+            value > 0 ? [{ [usageLimitNames[index]]: value }] : []
+          ),
+        },
+        cost: typeof subscriptionCost === 'number'
+          ? `${subscriptionCost} ${parseCurrency(this.pricing.currency)}`
+          : subscriptionCost,
       };
-      return solutionResult;
     } catch (e) {
       throw new Error((e as ErrorMessage).message || 'An error occurred while getting the optimal subscription.');
     }

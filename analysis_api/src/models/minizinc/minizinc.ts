@@ -18,6 +18,7 @@ export enum PricingOperation {
   CHEAPEST_FILTER = 'cheapest-filter.mzn',
   CONFIGURATION_SPACE_FILTER = 'configuration-space-filter.mzn',
   MOST_EXPENSIVE_FILTER = 'most-expensive-filter.mzn',
+  UNBOUNDED_COST_FEASIBILITY = 'unbounded-cost-feasibility.mzn',
 }
 
 const modelPaths: {[key in PricingOperation]: string} = {
@@ -30,6 +31,7 @@ const modelPaths: {[key in PricingOperation]: string} = {
   [PricingOperation.FILTER]: path.join(__dirname, 'raw-models/operations/filter/filter.mzn'),
   [PricingOperation.CHEAPEST_FILTER]: path.join(__dirname, 'raw-models/operations/filter/cheapest-filtered-subscription.mzn'),
   [PricingOperation.CONFIGURATION_SPACE_FILTER]: path.join(__dirname, 'raw-models/operations/filter/filtered-configuration-space.mzn'),
+  [PricingOperation.UNBOUNDED_COST_FEASIBILITY]: path.join(__dirname, 'raw-models/operations/filter/unbounded-cost-feasibility.mzn'),
   [PricingOperation.MOST_EXPENSIVE_FILTER]: path.join(__dirname, 'raw-models/operations/filter/most-expensive-filtered-subscription.mzn'),
 };
 

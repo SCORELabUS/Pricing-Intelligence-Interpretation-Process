@@ -3,6 +3,10 @@ import { CspSolution } from '../../types';
 
 export const UNLIMITED_VALUE = 100000000;
 
+export function priceInCents(price: number): number {
+  return Number((price * 100).toFixed(0));
+}
+
 export function isUsagelimit(item: Feature | UsageLimit) {
   const usageLimitTypes = ['non_renewable', 'renewable', 'time_driven', 'response_driven'];
 
@@ -80,7 +84,7 @@ export function parseCurrency(isoCode: string): string {
   return currencyMap[isoCode] || isoCode;
 }
 
-export function calculateMinizincSubscriptionCost(pricingData: Pricing, optimal: CspSolution): number | string {
+export function calculateMinizincSubscriptionCost(pricingData: Pricing, optimal: CspSolution, useSolverCost = false): number | string {
     let subscriptionCost: number = 0; 
 
     if (pricingData.plans && Object.keys(pricingData.plans || {}).length > 0) {
@@ -95,12 +99,13 @@ export function calculateMinizincSubscriptionCost(pricingData: Pricing, optimal:
         let hasStringPrice = false;
         const addOnKeys = Object.keys(pricingData.addOns);
         subscriptionCost += addOnKeys.reduce((total, key, index) => {
-            if (optimal.selected_addons[index] === 1) {
+            const quantity = optimal.addon_quantities?.[index] ?? optimal.selected_addons[index];
+            if (quantity > 0) {
                 const addon = pricingData.addOns ? pricingData.addOns[key] : undefined;
                 if (addon && typeof addon.price === 'string') {
                   hasStringPrice = true;
                 }
-                return total + (addon && typeof addon.price === 'number' ? addon.price : 0);
+                return total + (addon && typeof addon.price === 'number' ? addon.price * quantity : 0);
             }
             return total;
         }, 0);
@@ -110,7 +115,7 @@ export function calculateMinizincSubscriptionCost(pricingData: Pricing, optimal:
         }
 
     }
-    return subscriptionCost;
+    return useSolverCost ? optimal.subscription_cost_cents / 100 : subscriptionCost;
 }
 
 export function calculateChocoSubscriptionCost(pricingData: Pricing, subscription: { plan: string; addOns: string[], features: string[], usageLimits: object[] }): number | string {

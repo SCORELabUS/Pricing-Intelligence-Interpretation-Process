@@ -26,7 +26,7 @@ export function generateChunk(chunk: Chunk) {
 export function formatMatrixToString(target: string[], dataMatrix: number[][]): string {
   let dataString = '';
 
-  if (dataMatrix.length === 0) {
+  if (!dataMatrix[0]?.length) {
     return dataString;
   }
 

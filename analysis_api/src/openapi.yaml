@@ -360,41 +360,54 @@ components:
           example: true
       required:
         - valid
-    ResultOptimumSubscriptionItem:
-      type: object
-      description: Represents a single subscription item in an optimum result.
-      properties:
-        plan:
-          type: string
-          example: "PRO"
-        addOns:
-          type: array
-          items:
-            type: string
-          example: ["XTRA"]
     ResultOptimum:
       type: object
+      required: [optimal]
       properties:
-        subscriptions:
-          type: array
-          items:
-            $ref: '#/components/schemas/ResultOptimumSubscriptionItem'
-          description: List of subscriptions forming the optimum solution.
-        cost:
-          type: number
-          format: float
-          description: The total cost of the optimum solution.
-          example: 0
-      required:
-        - subscriptions
-        - cost
+        optimal:
+          type: object
+          required: [subscription, cost]
+          properties:
+            subscription:
+              type: object
+              required: [addOns, addOnQuantities, features, usageLimits]
+              properties:
+                plan:
+                  type: string
+                  example: BASIC
+                addOns:
+                  type: array
+                  items:
+                    type: string
+                  example: [seatsPack]
+                addOnQuantities:
+                  type: object
+                  description: Number of purchased units for each selected add-on.
+                  additionalProperties:
+                    type: integer
+                    minimum: 1
+                  example: { seatsPack: 4 }
+                features:
+                  type: array
+                  items:
+                    type: string
+                usageLimits:
+                  type: array
+                  items:
+                    type: object
+                    additionalProperties:
+                      type: number
+            cost:
+              type: string
+              description: Total price with its currency, or a message when a price is non-numeric.
+              example: "26 €"
     GenericResult:
       type: object
       description: A generic object for results of operations not having a specific schema defined.
       additionalProperties: true
 
     JobResultData:
-      oneOf:
+      anyOf:
         - $ref: '#/components/schemas/ResultCardinality'
         - $ref: '#/components/schemas/ResultValidate'
         - $ref: '#/components/schemas/ResultOptimum'
@@ -404,7 +417,7 @@ components:
         Examples:
         - For 'cardinality': {"cardinal": 162}
         - For 'validate': {"valid": true}
-        - For 'optimum': { "subscriptions":[...], "cost": 0 }
+        - For 'optimal', see ResultOptimum.
 
     JobPendingResponse:
       type: object
