@@ -84,9 +84,41 @@ export function pricing2DZN(pricing: Pricing, addOnQuantities?: AddOnQuantityBou
     { left: DZNKeywords.AddOnQuantityMax, value: JSON.stringify(quantityBounds.map(({ max }) => max)) },
     { left: DZNKeywords.AddOnQuantityStep, value: JSON.stringify(quantityBounds.map(({ step }) => step)) },
   ]);
-  return [variablesBlock, namesBlock, pricesChunk, booleanUsageLimitsChunk, linkedFeatures, planChunks, addOnsChunks, quantitiesChunk].join(
+  const numericKeys = Object.keys(pricing.features).filter(key => pricing.features[key].valueType === 'NUMERIC');
+  const numericFeatureChunks = generateChunkBlock([
+    {
+      left: DZNKeywords.PlanNumericFeatureSignatures,
+      value: JSON.stringify(numericFeatureSignatures(pricing.plans, numericKeys, true)),
+    },
+    {
+      left: DZNKeywords.AddOnNumericFeatureSignatures,
+      value: JSON.stringify(numericFeatureSignatures(pricing.addOns, numericKeys, false)),
+    },
+  ]);
+  return [variablesBlock, namesBlock, pricesChunk, booleanUsageLimitsChunk, linkedFeatures, planChunks, addOnsChunks, numericFeatureChunks, quantitiesChunk].join(
     EOL
   );
+}
+
+/**
+ * Keep numeric feature values available for equality checks independently of the
+ * availability matrix. Equal sets of effective values share the same integer.
+ */
+function numericFeatureSignatures(
+  entries: Record<string, Plan | AddOn> | undefined,
+  keys: string[],
+  inheritDefaults: boolean
+): number[] {
+  const signatures = new Map<string, number>();
+  return Object.values(entries ?? {}).map(entry => {
+    const signature = JSON.stringify(keys.map(key => {
+      const feature = entry.features?.[key];
+      const value = feature?.value ?? (inheritDefaults ? feature?.defaultValue : undefined);
+      return typeof value === 'number' ? String(value) : '0';
+    }));
+    if (!signatures.has(signature)) signatures.set(signature, signatures.size);
+    return signatures.get(signature)!;
+  });
 }
 
 function generatePricesChunk(plans?: Record<string, Plan>, addOns?: Record<string, AddOn>): string {
