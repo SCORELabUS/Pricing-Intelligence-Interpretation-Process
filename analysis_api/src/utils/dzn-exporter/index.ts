@@ -24,6 +24,8 @@ export enum DZNKeywords {
   AddOnsPrices = 'addons_prices_cent',
   BooleanUsageLimits = 'boolean_usage_limits',
   PlansFeatures = 'plans_features',
+  PlanNumericFeatureSignatures = 'plan_numeric_feature_signatures',
+  AddOnNumericFeatureSignatures = 'addon_numeric_feature_signatures',
   PlansUsageLimits = 'plans_usage_limits',
   LinkedFeatures = 'linked_features',
   AddOnsFeatures = 'addons_features',

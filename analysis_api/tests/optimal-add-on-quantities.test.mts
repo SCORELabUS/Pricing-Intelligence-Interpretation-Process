@@ -219,3 +219,53 @@ test('binary enumeration distinguishes zero from no override and takes the highe
   assert.equal(quotas.get('0011'), 50);
   assert.equal(quotas.get('1101'), 550);
 });
+
+const legacyRetention = `saasName: Legacy retention
+syntaxVersion: '3.1'
+version: '1.0'
+createdAt: '2026-12-14'
+currency: EUR
+features:
+  dataRetentionMonths:
+    type: INFORMATION
+    valueType: NUMERIC
+    defaultValue: 3
+plans:
+  BASE:
+    price: 0
+    unit: organization/month
+    features: null
+  PRO:
+    price: 49
+    unit: organization/month
+    features:
+      dataRetentionMonths: {value: 24}`;
+
+test('analytics keeps plans distinct when a numeric feature is their only difference', async () => {
+  const pricing = retrievePricingFromText(legacyRetention);
+  const service = new MinizincService(pricing);
+  const configurations = await service.getConfigurationSpace();
+  assert.deepEqual(configurations.map(item => item.cost).sort(), ['0 €', '49 €']);
+  await service.validatePricing();
+  const cheapest = await service.getOptimalSubscription({ features: ['dataRetentionMonths'] }, true);
+  assert.equal(cheapest.subscription.plan, 'BASE');
+  assert.equal(cheapest.cost, '0 €');
+  assert.equal(pricing.features.dataRetentionMonths.defaultValue, 3);
+  assert.equal(pricing.plans?.PRO.features.dataRetentionMonths.value, 24);
+});
+
+test('numeric differences distinguish otherwise identical add-ons', async () => {
+  const pricing = retrievePricingFromText(legacyRetention + '\n' + `addOns:
+  RETENTION_A:
+    price: 10
+    availableFor: [PRO]
+    features:
+      dataRetentionMonths: {value: 36}
+  RETENTION_B:
+    price: 10
+    availableFor: [PRO]
+    features:
+      dataRetentionMonths: {value: 48}`);
+  const configurations = await new MinizincService(pricing).getConfigurationSpace();
+  assert.equal(configurations.length, 5);
+});
