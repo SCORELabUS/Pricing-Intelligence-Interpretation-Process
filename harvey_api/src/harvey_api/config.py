@@ -52,7 +52,7 @@ class Settings(BaseSettings):
         description="OpenAI API key",
     )
     openai_model: str = Field(
-        default="gpt-5",
+        default="gpt-6-luna",
         description="OpenAI model to use for H.A.R.V.E.Y. assistant",
     )
     openai_base_url: Optional[str] = Field(

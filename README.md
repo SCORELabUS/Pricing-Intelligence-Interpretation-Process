@@ -81,17 +81,7 @@ The system exposes several powerful tools via MCP:
 ### ⚙️ Configuration
 
 #### Changing the OpenAI Model
-In `docker-compose.yml`, the Harvey agent uses `gpt-5-nano`. To switch to a different model, change the `OPENAI_MODEL` environment variable of the `harvey-api` service:
-
-```yaml
-  harvey-api:
-    # ...
-    environment:
-      - OPENAI_MODEL=gpt-5-nano
-      # ...
-```
-
-If `OPENAI_MODEL` is not set at all (for example, when running `harvey_api` outside Docker Compose), HARVEY falls back to `gpt-5`.
+HARVEY defaults to `gpt-6-luna` in Compose and when run directly. To use another model, set `OPENAI_MODEL` in the Compose environment or in the environment that starts `harvey_api`.
 
 #### Using an OpenAI-compatible endpoint (e.g., a self-hosted model)
 Both HARVEY and A-MINT can call any API compatible with OpenAI's (Ollama, vLLM, LM Studio or a compatible provider) through environment variables alone. When they are not set, everything keeps using `https://api.openai.com/v1` with the models above.
@@ -99,7 +89,7 @@ Both HARVEY and A-MINT can call any API compatible with OpenAI's (Ollama, vLLM, 
 | Service | Variable | Purpose | Default |
 |---------|----------|---------|---------|
 | `harvey-api` | `OPENAI_BASE_URL` | Base URL of the API HARVEY calls | OpenAI SDK default (`https://api.openai.com/v1`) |
-| `harvey-api` | `OPENAI_MODEL` | Model HARVEY uses | `gpt-5-nano` in compose |
+| `harvey-api` | `OPENAI_MODEL` | Model HARVEY uses | `gpt-6-luna` |
 | `harvey-api` | `OPENAI_API_KEY` | Key for that API | `${HARVEY_API_KEY}` |
 | `mcp-server` | `AMINT_LLM_BASE_URL` | Base URL A-MINT calls to extract pricings | `https://api.openai.com/v1` |
 | `mcp-server` | `AMINT_LLM_MODEL` | Model A-MINT uses for extraction | `gpt-5.2` |

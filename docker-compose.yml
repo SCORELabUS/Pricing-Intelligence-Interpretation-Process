@@ -107,7 +107,7 @@ services:
     environment:
       - LOG_LEVEL=INFO
       - OPENAI_API_KEY=${HARVEY_API_KEY}
-      - OPENAI_MODEL=gpt-5-nano
+      - OPENAI_MODEL=${OPENAI_MODEL:-gpt-6-luna}
       # Point HARVEY at any OpenAI-compatible API (e.g. Ollama, vLLM); unset uses api.openai.com
       # - OPENAI_BASE_URL=http://host.docker.internal:11434/v1
       - AMINT_BASE_URL=http://a-mint-api:8000
