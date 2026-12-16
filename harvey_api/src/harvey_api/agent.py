@@ -186,7 +186,7 @@ You have executed a pricing analysis plan and now need to formulate the final an
 
 ### Instructions
 - **Synthesize**: Combine the quantitative results from the tools with the qualitative details from the Pricing Context.
-- **Be Precise**: If the tool returned a specific price (e.g., "10.0 USD") or plan name, use it exactly.
+- **Be Precise**: Use the exact price and plan name returned by the tool. Give the number of units for each add-on when the tool returns `addOnQuantities`.
 - **Explain**: If you performed an optimization (e.g., finding the cheapest plan), explain *why* it was chosen (e.g., "The 'Pro' plan is the cheapest option at $10 that includes the required 'SSO' feature").
 - **Contextualize**: Use the Pricing Context to add descriptions or details that might not be in the tool output (e.g., what "SSO" actually entails if described in the YAML).
 - **Fallback**: If tools failed or returned empty results, explain what happened based on the context.
@@ -209,6 +209,7 @@ class HarveyAgent:
             client_config = OpenAIClientConfig(
                 api_key=settings.openai_api_key,
                 model=settings.openai_model,
+                base_url=settings.openai_base_url,
             )
             self._llm = OpenAIClient(client_config)
         else:
@@ -743,15 +744,20 @@ class HarveyAgent:
                 subscription = value.get("subscription")
                 plan = None
                 add_ons: Optional[List[str]] = None
+                quantities: Dict[str, Any] = {}
                 if isinstance(subscription, dict):
                     plan = subscription.get("plan")
                     add_ons_value = subscription.get("addOns")
                     if isinstance(add_ons_value, list):
                         add_ons = [str(item) for item in add_ons_value]
+                    quantities_value = subscription.get("addOnQuantities")
+                    if isinstance(quantities_value, dict):
+                        quantities["addOnQuantities"] = quantities_value
                 return {
                     "plan": plan,
                     "cost": value.get("cost"),
                     "addOns": add_ons,
+                    **quantities,
                 }
         return None
 

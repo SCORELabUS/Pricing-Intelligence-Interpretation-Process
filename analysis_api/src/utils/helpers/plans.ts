@@ -1,4 +1,4 @@
-import { calculateOverriddenRow } from "../dzn-exporter/number-utils.js";
+import { calculateOverriddenRow, calculateOverriddenValue } from "../dzn-exporter/number-utils.js";
 import { Plan, UsageLimit } from "pricing4ts";
 
 export function getPlanNames(plans?: Record<string, Plan>): string[] {
@@ -33,7 +33,11 @@ export function calculatePlanFeaturesMatrix(plans: Record<string, Plan>): number
   const matrix = [];
   for (let plan in plans) {
     const planFeatures = plans[plan].features;
-    const row: number[] = calculateOverriddenRow(planFeatures);
+    // MiniZinc's feature matrix represents availability, including legacy numeric features.
+    const row = Object.values(planFeatures).map(feature => {
+      const value = calculateOverriddenValue(feature);
+      return feature.valueType === 'NUMERIC' ? Number(value !== 0) : value;
+    });
     matrix.push(row);
   }
   return matrix;

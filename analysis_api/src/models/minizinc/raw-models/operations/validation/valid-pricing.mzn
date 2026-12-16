@@ -41,7 +41,8 @@ constraint
 constraint
   if num_plans > 1
     then assert(forall(i, j in PLANS where i < j)(
-      exists(k in FEATURES)(
+      plan_numeric_feature_signatures[i] != plan_numeric_feature_signatures[j]
+      \/ exists(k in FEATURES)(
         plans_features[i,k] != plans_features[j,k]
       ) \/
       exists(k in USAGE_LIMITS)(
@@ -55,10 +56,12 @@ constraint
 constraint
   if num_addons > 1
     then assert(forall(i, j in ADDONS where i < j)(
-      exists(k in FEATURES)(
+      addon_numeric_feature_signatures[i] != addon_numeric_feature_signatures[j]
+      \/ exists(k in FEATURES)(
         addons_features[i,k] != addons_features[j,k]
       ) \/
       exists(k in USAGE_LIMITS)(
+        addons_replaces_usage_limit[i,k] != addons_replaces_usage_limit[j,k] \/
         addons_usage_limits[i,k] != addons_usage_limits[j,k]
       ) \/
       exists(k in USAGE_LIMITS)(

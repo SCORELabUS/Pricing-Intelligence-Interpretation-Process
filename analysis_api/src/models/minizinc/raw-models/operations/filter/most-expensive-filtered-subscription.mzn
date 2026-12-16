@@ -1,6 +1,6 @@
 include "./filter.mzn";
 
-solve maximize subscription_cost_cents;
+solve :: int_search(addon_quantities, first_fail, indomain_max) maximize subscription_cost_cents;
 
 output [
   "Selected plan = ", show(selected_plan), "\n",
